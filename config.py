@@ -16,8 +16,9 @@ from pathlib import Path
 #   sheets 엑셀일 때 읽을 시트: 시트 이름 또는 표 위쪽(1~3행)에 이 글자가 있는 시트 (None이면 전부)
 #          맞는 시트가 없으면 '이번 주엔 이 식당 메뉴 없음'으로 보고 넘어감 (비용·오류 없음)
 #   hint   이 식당 표만의 특징 (읽을 때 참고)
-# 중앙회 본관·신관 메뉴는 진하윤 주임이 보내는 메일 한 통(엑셀 하나, 시트 두 개)에 같이 옵니다.
-CENTRAL_QUERY = 'from:진하윤 has:attachment filename:xlsx newer_than:60d'
+# 중앙회 본관·신관 메뉴는 "[본관 구내식당] … 주간메뉴표" 메일 한 통(엑셀 하나, 시트 두 개)에 같이 옵니다.
+# 보내는 사람(진하윤→김예은 등)이 바뀌어도 찾도록 발신자 대신 제목으로 검색합니다.
+CENTRAL_QUERY = 'subject:("본관 구내식당" "주간메뉴표") has:attachment filename:xlsx newer_than:60d'
 
 CAFETERIAS = [
     {
