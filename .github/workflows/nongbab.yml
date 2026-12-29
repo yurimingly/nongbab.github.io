@@ -11,6 +11,10 @@ on:
         description: "한 식당만 (sonbo, center, singwan … 비우면 전부). 이미 읽은 파일은 다시 읽지 않음"
         type: string
         default: ""
+      force_reread:
+        description: "이미 읽었거나 실패 한도에 걸린 파일도 전부 다시 읽기 (키를 바꿨을 때 한 번)"
+        type: boolean
+        default: false
   push:                          # 봇 코드·설정을 고치면 바로 한 번 돌려서 확인
     branches: [main]
     paths: ["nongbab_bot.py", "config.py", ".github/workflows/nongbab.yml"]
@@ -44,7 +48,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           GEMINI_API_KEY: ${{ secrets.NONGBAB_GEMINI_API_KEY }}
-        run: python nongbab_bot.py ${{ inputs.cafe && format('--cafe {0}', inputs.cafe) || '' }}
+        run: python nongbab_bot.py ${{ inputs.cafe && format('--cafe {0}', inputs.cafe) || '' }} ${{ inputs.force_reread && '--reprocess --force' || '' }}
 
       - name: 바뀐 게 있으면 저장
         if: always()             # 일부 실패해도 성공한 주차는 저장
