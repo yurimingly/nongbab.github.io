@@ -1,0 +1,24 @@
+name: 메일 제목 진단
+on:
+  workflow_dispatch:
+    inputs:
+      query:
+        description: "X-GM-RAW 검색어"
+        required: true
+        default: 'has:attachment filename:xlsx newer_than:40d'
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 최근 메일 제목 보기
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.NONGBAB_GEMINI_API_KEY }}
+        run: python nongbab_bot.py --subjects "${{ github.event.inputs.query }}"

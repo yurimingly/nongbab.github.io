@@ -790,7 +790,35 @@ def main():
     ap.add_argument("--trial", action="store_true", help="--file 과 함께: 앱 데이터는 그대로 두고 결과만 state/trial/ 에 저장")
     ap.add_argument("--dump", nargs="?", const=str(config.ORIGINALS_DIR / "mail"), metavar="DIR",
                     help="해석하지 않고 검색된 메일의 원본 첨부만 저장 (기본: originals/mail/<식당>/)")
+    ap.add_argument("--subjects", metavar="QUERY",
+                    help="진단용: X-GM-RAW 검색어로 최근 메일의 보낸사람·제목·첨부 이름만 출력")
     args = ap.parse_args()
+
+    if args.subjects:
+        box = Mailbox()
+        try:
+            box.conn.literal = args.subjects.encode("utf-8")
+            st, dt_ = box.conn.uid("SEARCH", "CHARSET", "UTF-8", "X-GM-RAW")
+            uids = (dt_[0].split() if st == "OK" and dt_ and dt_[0] else [])
+            print(f"검색어: {args.subjects} → {len(uids)}통")
+            for uid in uids[-25:]:
+                s, md = box.conn.uid("FETCH", uid, "(RFC822)")
+                if s != "OK" or not md or md[0] is None:
+                    continue
+                msg = email.message_from_bytes(md[0][1])
+                fns = []
+                for part in msg.walk():
+                    fn = _decode(part.get_filename())
+                    if fn:
+                        fns.append(fn)
+                try:
+                    recv = parsedate_to_datetime(msg.get("Date")).strftime("%Y-%m-%d")
+                except Exception:
+                    recv = "?"
+                print(f"  [{recv}] {_decode(msg.get('From'))} | 제목: {_decode(msg.get('Subject'))} | 첨부: {fns}")
+        finally:
+            box.close()
+        return
     cafes = pick_cafes(args.cafe)
     migrate_layout()
 
