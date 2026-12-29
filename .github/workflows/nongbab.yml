@@ -56,6 +56,14 @@ jobs:
           git config user.name "nongbab-bot"
           git config user.email "nongbab-bot@users.noreply.github.com"
           git add docs/data state originals
-          git diff --cached --quiet || git commit -m "식단표 갱신 $(TZ=Asia/Seoul date '+%m/%d %H:%M')"
-          # 그사이 다른 커밋이 올라왔어도 실패하지 않게: 최신을 받아 위에 얹은 뒤 올림 (최대 3번)
-          ok=0; for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q && { ok=1; break; }; sleep 5; done; [ "$ok" = 1 ]
+          git diff --cached --quiet && { echo "바뀐 거 없음"; exit 0; }
+          git commit -m "식단표 갱신 $(TZ=Asia/Seoul date '+%m/%d %H:%M')"
+          # 그사이 다른 커밋이 올라와 충돌나도 멈추지 않게: 우리 것 우선으로 합쳐 올림 (최대 5번)
+          ok=0
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            git merge -q -X ours -m "자동 병합" "origin/$GITHUB_REF_NAME" || git merge --abort
+            git push -q && { ok=1; break; }
+            sleep $((i*3))
+          done
+          [ "$ok" = 1 ]
