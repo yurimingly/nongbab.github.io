@@ -629,6 +629,13 @@ def check_against_xlsx(week, data, sheets):
 
 
 def parse_file(cafe, filename, data, source):
+    # 중앙회·신관 엑셀: AI 없이 코드로 읽음 (무료). 손보 PDF만 아래 AI 경로로.
+    if filename.lower().endswith(".xlsx") and cafe.get("code_xlsx"):
+        import xlsx_menu
+        week = normalize(xlsx_menu.parse({**cafe, "sheet_keys": cafe.get("sheets")}, data), source)
+        week["reader"] = "code"
+        return week
+
     last_err = None
     for attempt in range(1 + config.PARSE_RETRIES):
         try:

@@ -17,7 +17,7 @@ on:
         default: false
   push:                          # 봇 코드·설정을 고치면 바로 한 번 돌려서 확인
     branches: [main]
-    paths: ["nongbab_bot.py", "config.py", ".github/workflows/nongbab.yml"]
+    paths: ["nongbab_bot.py", "config.py", "xlsx_menu.py", ".github/workflows/nongbab.yml"]
 
 permissions:
   contents: write                # 새 식단 JSON을 저장소에 커밋
