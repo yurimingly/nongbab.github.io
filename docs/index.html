@@ -109,6 +109,7 @@ main .wrap{padding-block:14px 32px;display:grid;gap:14px}
 .credit{margin:14px 0 0;font-family:var(--f-display);font-size:15px;letter-spacing:.04em;color:var(--paddy);opacity:.85}
 .empty{padding:48px 16px;text-align:center;color:var(--muted)}
 .empty b{display:block;font-family:var(--f-display);font-size:22px;color:var(--ink);font-weight:400;margin-bottom:6px}
+.pastlink{display:inline-block;margin-top:20px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;color:var(--paddy);font-weight:600;font-size:14px;cursor:pointer}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
 
@@ -217,6 +218,13 @@ function render(){
     $("#app").innerHTML = `<div class="empty"><b>아직 받은 식단표가 없어요</b>${esc(index.place || "")} 메일이 오면 자동으로 채워져요</div>`;
     return;
   }
+  if (viewEmpty) {   // 이번 주 식단이 아직 없을 때: 지난 식단을 억지로 보여주지 않고 이 안내만
+    $("#range").textContent = ""; $("#prev").disabled = $("#next").disabled = true; $("#chips").innerHTML = "";
+    $("#app").innerHTML = `<div class="empty"><b>신규 메뉴가 없습니다</b><div>아직 새 식단표가 올라오지 않았어요</div>`
+      + `<div class="pastlink" id="pastlink">지난 식단 보기</div></div>`
+      + `<div class="foot">${esc(index.place || "")}${index.updated ? ` · ${index.updated.slice(5,16).replace("T"," ")} 갱신` : ""}</div>`;
+    return;
+  }
   const w = weeks[weekKey(index.weeks[cur].start)];
   $("#range").textContent = `${md(w.week_start)} – ${md(w.week_end)}`;
   $("#prev").disabled = cur >= index.weeks.length - 1;
@@ -237,7 +245,6 @@ function render(){
   const shared = (w.shared || []).filter(s => mealFilter === "전체" || s.meal === mealFilter);
 
   $("#app").innerHTML = `
-    ${!pinnedStart && !index.weeks.some(x => x.start <= kst() && kst() <= x.end) ? `<div class="note">이번 주 식단표는 아직 없어요. 가장 최근 식단(${md(w.week_start)} – ${md(w.week_end)})을 보여드려요.</div>` : ""}
     ${w.sample ? '<div class="note">예시 화면이에요. 메일 미리보기에서 옮긴 지난 식단이라 점심은 일부만 있어요. 봇이 실행되면 실제 식단표로 바뀝니다.</div>' : ""}
     <div class="days" style="--cols:${w.days.length}">${days}</div>
     ${shared.map(s => `<div class="shared"><h3>${esc(s.name)} <small>${esc(s.time)} · 매일</small></h3>${s.lines.map(l => `<div>${esc(l)}</div>`).join("")}</div>`).join("")}
@@ -254,6 +261,7 @@ async function loadWeek(i){
 // 보던 주(없으면 오늘이 든 주, 그것도 없으면 최신 주)를 고름
 // 고를 주: ① 화살표로 직접 고른 주(있으면) ② 오늘이 든 주 ③ 오늘 이전 가장 최근 주 ④ 최신 주
 let pinnedStart = null;   // 사용자가 화살표로 직접 고른 주. 식당을 바꿔도 이 주는 유지
+let viewEmpty = false;    // 이번 주 식단이 없어 '신규 메뉴가 없습니다'를 보여주는 중인지
 function pickWeek(preferStart){
   const today = kst();
   let i = preferStart ? index.weeks.findIndex(w => w.start === preferStart) : -1;
@@ -268,14 +276,20 @@ function showToday(){
   if (el) el.scrollIntoView({block:"start", behavior:"instant"}); else window.scrollTo({top:0, behavior:"instant"});
 }
 
-async function openCafe(id, keepCurrent){
-  // 새로고침(keepCurrent)이면 보던 주, 식당을 바꿀 때는 직접 고른 주가 없으면 이번 주
-  const prevStart = keepCurrent ? (index?.weeks?.[cur]?.start || pinnedStart) : pinnedStart;
+async function openCafe(id){
+  const prevStart = pinnedStart;   // 사용자가 직접 고른 주만 식당을 바꿔도 따라감
   cafeId = cafes.some(c => c.id === id) ? id : cafes[0].id;
   store.set("nongbab.cafe", cafeId);
   index = await getJSON(`${base}${cafeId}/index.json`);
-  if (!index.weeks?.length) { cur = 0; render(); return; }
-  await loadWeek(pickWeek(prevStart));
+  if (!index.weeks?.length) { viewEmpty = false; cur = 0; render(); return; }
+  if (prevStart) {   // 고른 주가 이 식당에 있으면 그 주를 보여줌
+    const i = index.weeks.findIndex(w => w.start === prevStart);
+    if (i >= 0) { viewEmpty = false; await loadWeek(i); return; }
+  }
+  // 가장 최신 주가 이미 지난 주면(=이번 주 식단이 아직 없음) 지난 식단 대신 안내만 보여줌
+  if (index.weeks[0].end < kst()) { viewEmpty = true; cur = 0; render(); return; }
+  viewEmpty = false;
+  await loadWeek(pickWeek(null));
 }
 
 async function boot(refresh){
@@ -284,7 +298,7 @@ async function boot(refresh){
     for (const src of SOURCES) { try { listing = await getJSON(src + "cafeterias.json"); base = src; break; } catch {} }
     if (!listing?.cafeterias?.length) throw new Error("no data");
     cafes = listing.cafeterias;
-    await openCafe(cafeId, refresh);
+    await openCafe(cafeId);
     if (!refresh) showToday();
   }catch(e){
     if (refresh) return; // 새로고침 실패 시 보던 화면 유지
@@ -361,10 +375,16 @@ $("#prev").onclick = () => stepWeek(1);
 $("#next").onclick = () => stepWeek(-1);
 $("#cafes").onclick = async e => {
   const b = e.target.closest(".cafe"); if (!b || b.dataset.cafe === cafeId) return;
-  try { await openCafe(b.dataset.cafe, false); showToday(); }
+  try { await openCafe(b.dataset.cafe); showToday(); }
   catch { $("#app").innerHTML = `<div class="empty"><b>식단표를 불러오지 못했어요</b>인터넷 연결을 확인해 주세요</div>`; }
 };
 $("#chips").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; mealFilter = b.dataset.meal; store.set("nongbab.meal", mealFilter); render(); };
+// '신규 메뉴가 없습니다' 화면에서 지난 식단을 보고 싶을 때
+$("#app").addEventListener("click", async e => {
+  if (e.target.id !== "pastlink") return;
+  viewEmpty = false;
+  try { await loadWeek(0); window.scrollTo({top:0, behavior:"instant"}); } catch {}
+});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && index) { weeks = {}; boot(true); } }); // 앱으로 돌아오면 새 식단 확인
 
 if ("serviceWorker" in navigator && location.hostname !== "appassets.androidplatform.net") { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch {} }
