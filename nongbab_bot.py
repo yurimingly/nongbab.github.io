@@ -172,7 +172,9 @@ class Mailbox:
 
     def fetch(self, query, processed_ids, reprocess=False, cafe_id=""):
         """검색 조건에 맞는 메일 중 이 식당에서 아직 처리하지 않은 것의 첨부들을 오래된 순서로 돌려줍니다."""
-        self.conn.literal = query.encode("utf-8")  # 한글 검색어는 literal로 넘겨야 Gmail 검색이 받습니다
+        # in:anywhere → 스팸함·휴지통에 걸린 식단 메일도 찾음 (전체보관함은 스팸·휴지통 제외)
+        q = query if "in:anywhere" in query else f"in:anywhere {query}"
+        self.conn.literal = q.encode("utf-8")  # 한글 검색어는 literal로 넘겨야 Gmail 검색이 받습니다
         status, data = self.conn.uid("SEARCH", "CHARSET", "UTF-8", "X-GM-RAW")
         if status != "OK":
             raise Fatal(f"메일 검색 실패 ({query}): {data}")
