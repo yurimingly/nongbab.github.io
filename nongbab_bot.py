@@ -17,6 +17,7 @@
 import argparse
 import base64
 import datetime as dt
+import time
 import email
 import imaplib
 import json
@@ -290,6 +291,11 @@ class QuotaExceeded(Exception):
     pass
 
 
+class Transient(Exception):
+    """구글 서버 일시 과부하(503 등). 영구 실패로 세지 말고 다음 실행에 다시 시도."""
+    pass
+
+
 def gemini_models(key):
     """쓸 수 있는 Gemini 모델 후보를 config 순서대로 돌려줍니다 (계정에 없는 모델은 빼고).
     목록에 하나도 없으면 가장 새 flash 모델. 모델 이름이 바뀌어도 봇이 멈추지 않게 매번 확인합니다."""
@@ -322,6 +328,8 @@ def gemini_error(e):
     detail = e.read().decode(errors="ignore")[:300]
     if e.code == 429:
         return QuotaExceeded(detail)
+    if e.code in (500, 503) or "UNAVAILABLE" in detail or "high demand" in detail:
+        return Transient(f"Gemini 일시 과부하({e.code})")   # 잠깐 몰림 → 다음에 다시
     if e.code in (400, 401, 403) and re.search(r"API key|API_KEY|permission|PERMISSION", detail):
         return Fatal(f"Gemini API 키가 거절됐습니다 ({e.code}). 저장소 Secrets의 GEMINI_API_KEY를 확인하세요: {detail}")
     return RuntimeError(f"Gemini API 오류 {e.code}: {detail}")
@@ -352,6 +360,7 @@ def ask_ai(filename, data, hint="", sheets=None, dishes=None):
                                  "maxOutputTokens": config.GEMINI_MAX_TOKENS}}
     global _gemini_model
     res, last_quota = None, ""
+    busy = False
     for model in gemini_models(key):
         req = urllib.request.Request(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -366,12 +375,18 @@ def ask_ai(filename, data, hint="", sheets=None, dishes=None):
             break
         except urllib.error.HTTPError as e:
             err = gemini_error(e)
+            if isinstance(err, Transient):           # 일시 과부하 → 다른 모델도 시도
+                busy = True
+                print(f"  · {model} 일시 과부하({e.code}) → 다음 모델")
+                continue
             if isinstance(err, QuotaExceeded) or e.code == 404:  # 무료 한도 없음·끝, 또는 사라진 모델 → 다음 모델
                 last_quota = str(err)[:150]
                 print(f"  · {model} 사용 불가({e.code}) → 다음 모델")
                 continue
             raise err
     if res is None:
+        if busy:
+            raise Transient("모든 모델이 일시 과부하 상태입니다 (다음 실행 때 다시 시도)")
         raise Fatal(f"Gemini 무료 사용 한도를 모든 모델에서 넘었습니다. 유료로 넘어가지 않고 멈춥니다 (다음 실행 때 다시 시도): {last_quota}")
     cands = res.get("candidates") or []
     if not cands:
@@ -657,6 +672,13 @@ def parse_file(cafe, filename, data, source):
             return week
         except NotInFile:
             raise
+        except Transient as e:
+            if attempt < config.PARSE_RETRIES:
+                wait = 20 * (attempt + 1)  # 20s, 40s … 구글 과부하 잠깐 기다렸다 다시
+                print(f"  ⏳ 구글 일시 과부하, {wait}초 후 재시도 {attempt + 1}: {e}")
+                time.sleep(wait)
+                continue
+            raise
         except (ValueError, KeyError, json.JSONDecodeError) as e:
             last_err = e
             print(f"  ↻ 응답 형식 오류, 재시도 {attempt + 1}: {e}")
@@ -809,7 +831,7 @@ def main():
 
         state = load_state()
         parsed = load_parsed()
-        failed, saved, summary, api_calls = 0, {}, [], 0
+        failed, busy, saved, summary, api_calls = 0, 0, {}, [], 0
         for cafe in cafes:
             mails, matched = box.fetch(cafe["query"], set(state["ids"]), args.reprocess, cafe["id"])
             if not mails:
@@ -840,6 +862,10 @@ def main():
                     except NotInFile as e:
                         print(f"  - {e} → 이번 주엔 {cafe['name']} 메뉴 없음")
                         parsed["done"][key] = {"week": "", "file": filename, "none": True}
+                    except Transient as e:  # 구글 일시 과부하 → 실패로 세지 않고 다음 실행에 다시
+                        busy += 1
+                        print(f"  ⏳ {cafe['name']} / {filename}: {e} → 다음 실행에 다시 시도")
+                        break
                     except Exception as e:  # 한 파일 실패가 다른 주차·식당 반영을 막지 않게
                         if isinstance(e, Fatal):
                             _save(config.PARSED_FILE, parsed)
@@ -871,8 +897,11 @@ def main():
         msg = "새 식단표 없음"
     if failed:
         msg += f" · {failed}건 읽기 실패"
+    if busy:
+        msg += f" · {busy}건 구글 과부하(다음에 다시)"
     write_status("error" if failed and not saved else "new" if saved else "none", msg)
-    report("notice", " / ".join(summary) + f" · API 호출 {api_calls}번")
+    report("notice", " / ".join(summary) + f" · API 호출 {api_calls}번"
+           + (f" · 일시 과부하 {busy}건" if busy else ""))
     if failed:
         sys.exit(1)  # Actions에서 빨간 표시로 실패를 알 수 있게
 
