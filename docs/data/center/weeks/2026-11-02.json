@@ -11,7 +11,7 @@
    "meals": [
     {
      "meal": "아침",
-     "label": "아침",
+     "label": "",
      "time": "07:30~08:40",
      "note": "",
      "corners": [
@@ -32,7 +32,7 @@
     },
     {
      "meal": "점심",
-     "label": "점심",
+     "label": "",
      "time": "",
      "note": "",
      "corners": [
@@ -100,7 +100,7 @@
    "meals": [
     {
      "meal": "아침",
-     "label": "아침",
+     "label": "",
      "time": "07:30~08:40",
      "note": "",
      "corners": [
@@ -121,7 +121,7 @@
     },
     {
      "meal": "점심",
-     "label": "점심",
+     "label": "",
      "time": "",
      "note": "",
      "corners": [
@@ -189,7 +189,7 @@
    "meals": [
     {
      "meal": "아침",
-     "label": "아침",
+     "label": "",
      "time": "07:30~08:40",
      "note": "",
      "corners": [
@@ -210,7 +210,7 @@
     },
     {
      "meal": "점심",
-     "label": "점심",
+     "label": "",
      "time": "",
      "note": "",
      "corners": [
@@ -278,7 +278,7 @@
    "meals": [
     {
      "meal": "아침",
-     "label": "아침",
+     "label": "",
      "time": "07:30~08:40",
      "note": "",
      "corners": [
@@ -299,7 +299,7 @@
     },
     {
      "meal": "점심",
-     "label": "점심",
+     "label": "",
      "time": "",
      "note": "",
      "corners": [
@@ -367,7 +367,7 @@
    "meals": [
     {
      "meal": "아침",
-     "label": "아침",
+     "label": "",
      "time": "07:30~08:40",
      "note": "",
      "corners": [
@@ -388,7 +388,7 @@
     },
     {
      "meal": "점심",
-     "label": "점심",
+     "label": "",
      "time": "",
      "note": "",
      "corners": [
@@ -455,5 +455,6 @@
   "received": "2026-10-30T16:30:55+09:00",
   "filename": "주간메뉴표(11-1).xlsx"
  },
- "updated": "2026-11-02T09:16:40+09:00"
+ "updated": "2026-12-29T15:45:49+09:00",
+ "reader": "code"
 }
