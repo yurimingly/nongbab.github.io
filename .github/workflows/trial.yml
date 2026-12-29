@@ -23,7 +23,7 @@ jobs:
           pip install -q pillow openpyxl
       - name: 식당마다 최신 원본 시험 읽기
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.NONGBAB_GEMINI_API_KEY }}
         run: |
           for cafe in sonbo center singwan; do
             f=$(ls originals/$cafe/* 2>/dev/null | sort | tail -1)
