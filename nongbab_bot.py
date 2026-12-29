@@ -674,7 +674,7 @@ def parse_file(cafe, filename, data, source):
             raise
         except Transient as e:
             if attempt < config.PARSE_RETRIES:
-                wait = 20 * (attempt + 1)  # 20s, 40s … 구글 과부하 잠깐 기다렸다 다시
+                wait = 12  # 구글 과부하 잠깐 기다렸다 한 번 다시 (안 되면 다음 실행에)
                 print(f"  ⏳ 구글 일시 과부하, {wait}초 후 재시도 {attempt + 1}: {e}")
                 time.sleep(wait)
                 continue
