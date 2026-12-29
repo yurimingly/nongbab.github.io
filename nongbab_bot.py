@@ -737,7 +737,7 @@ def rebuild_index():
     """식당별 weeks/ 폴더를 기준으로 목록·식당 목록·오프라인 사본을 다시 만듭니다 (파일과 목록이 어긋나지 않게)."""
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).isoformat(timespec="seconds")
     bundle, cafes = {}, []
-    for cafe in config.CAFETERIAS:
+    for cafe in enabled_cafes():   # 멈춘 식당은 앱 탭에서 숨김 (데이터는 디스크에 그대로 둠)
         d = cafe_dir(cafe)
         files = sorted((d / "weeks").glob("*.json"), reverse=True)
         for old in files[config.KEEP_WEEKS:]:
@@ -772,9 +772,13 @@ def write_status(result, message):
 
 
 # ─────────────────────────── 실행 ───────────────────────────
+def enabled_cafes():
+    return [c for c in config.CAFETERIAS if c.get("enabled", True)]
+
+
 def pick_cafes(cafe_id):
     if not cafe_id:
-        return config.CAFETERIAS
+        return enabled_cafes()   # 멈춘 식당(enabled=False)은 검색·처리 안 함
     cafes = [c for c in config.CAFETERIAS if c["id"] == cafe_id]
     if not cafes:
         raise Fatal(f"식당 id '{cafe_id}' 가 config.CAFETERIAS 에 없습니다: {[c['id'] for c in config.CAFETERIAS]}")

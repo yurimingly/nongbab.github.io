@@ -37,6 +37,7 @@ CAFETERIAS = [
         "id": "center",
         "name": "중앙회밥",
         "place": "농협중앙회 본관 구내식당",
+        "enabled": False,    # 잠시 멈춤 (메일 제목 확인되면 True 로)
         "query": CENTRAL_QUERY,
         "sheets": ["본관"],
         "code_xlsx": True,
@@ -50,6 +51,7 @@ CAFETERIAS = [
         "id": "singwan",
         "name": "신관밥",
         "place": "농협은행 신관 구내식당",
+        "enabled": False,    # 잠시 멈춤 (메일 제목 확인되면 True 로)
         "query": CENTRAL_QUERY,
         "sheets": ["신관"],
         "code_xlsx": True,
